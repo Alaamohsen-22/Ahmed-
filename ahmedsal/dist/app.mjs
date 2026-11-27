@@ -1,9 +1,10 @@
-import { markets, defaults, sample, toCsv, readCsv, analyze, indicatorScore, simulate, clock, currency } from "./engine.mjs";
+import { markets, defaults, globalFrames, minuteMs, sample, toCsv, readCsv, analyze, indicatorScore, inferInterval, aggregateMinuteCandles, simulate, clock, currency } from "./engine.mjs";
 
 const $ = id => document.getElementById(id);
 const settingsForm = $("settings");
 const marketButtons = Array.from(document.querySelectorAll("[data-market]"));
 const rangeButtons = Array.from(document.querySelectorAll("[data-range]"));
+const frameButtons = Array.from(document.querySelectorAll("[data-frame]"));
 const settingsKey = key => "ahmedsal:settings:" + key;
 const datasetKey = key => "ahmedsal:dataset:" + key;
 const initialSettings = key => ({ ...defaults, atr: markets[key].atr, position: markets[key].position });
@@ -37,6 +38,8 @@ function readSettings(key) {
 const settings = Object.fromEntries(Object.keys(markets).map(key => [key, readSettings(key)]));
 const savedMarket = read("ahmedsal:market");
 let market = Object.hasOwn(markets, savedMarket) ? savedMarket : "global";
+const savedFrame = read("ahmedsal:global-frame");
+let globalFrame = globalFrames.includes(savedFrame) ? savedFrame : 1;
 let range = 60;
 let page = 0;
 const pageSize = 12;
@@ -50,6 +53,7 @@ const ratioFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const display = (id, value) => { $(id).textContent = value; };
 const moneyTone = value => value > 0 ? "positive" : value < 0 ? "negative" : "";
 const rate = (wins, losses) => wins + losses ? ratioFmt.format(100 * wins / (wins + losses)) + "%" : "—";
+const frameName = minutes => ({1: "دقيقة واحدة", 2: "دقيقتان", 3: "٣ دقائق", 5: "٥ دقائق"})[minutes] ?? ratioFmt.format(minutes) + " دقيقة";
 
 function feedback(id, message = "", error = false) {
   const messageNode = $(id);
@@ -61,11 +65,20 @@ function syncForm() {
   for (const [name, value] of Object.entries(settings[market])) settingsForm.elements.namedItem(name).value = value;
 }
 function render() {
-  const { candles, name } = datasets[market];
+  const source = datasets[market];
+  const global = market === "global";
+  const sourceInterval = inferInterval(source.candles);
+  const nativeFrame = sourceInterval / minuteMs;
+  const canAggregate = global && nativeFrame === 1;
+  const frame = canAggregate ? globalFrame : nativeFrame;
+  const interval = frame * minuteMs;
+  const aggregated = canAggregate && frame !== 1;
+  const candles = aggregated ? aggregateMinuteCandles(source.candles, frame) : source.candles;
+  const { name } = source;
   const rules = settings[market];
   const { signals, detail } = analyze(candles, rules);
   const indicator = indicatorScore(candles, signals);
-  const simulation = simulate(candles, signals, rules);
+  const simulation = simulate(candles, signals, rules, interval);
   current = { candles, signals, detail, simulation };
   page = 0;
 
@@ -74,10 +87,20 @@ function render() {
   display("source-tag", name ? "ملف مستورد" : "بيانات تجريبية");
   $("source-tag").classList.toggle("imported", Boolean(name));
   $("restore-sample").hidden = !name;
-  const interval = simulation.interval;
-  const duration = interval === 60000 ? "دقيقة واحدة" : interval % 60000 === 0 ? ratioFmt.format(interval / 60000) + " دقيقة" : ratioFmt.format(interval / 1000) + " ثانية";
+  $("frame-bar").hidden = !global;
+  if (global) {
+    frameButtons.forEach(button => {
+      const candidate = Number(button.dataset.frame);
+      button.setAttribute("aria-pressed", String(candidate === frame));
+      button.disabled = !canAggregate && candidate !== nativeFrame;
+    });
+    const note = !canAggregate ? "لاختيار كل الفريمات، استورد شموع دقيقة واحدة." : aggregated ? "جُمّعت شموع دقيقة واحدة إلى شموع مكتملة." : "";
+    feedback("frame-note", note);
+  }
+  const duration = interval < minuteMs ? ratioFmt.format(interval / 1000) + " ثانية" : frameName(frame);
   display("dataset-info", candles.length + " شمعة مغلقة · " + duration + " · توقيت الرياض");
-  display("price", priceFmt.format(candles.at(-1).close));
+  const lastCandle = candles.at(-1);
+  display("price", lastCandle ? priceFmt.format(lastCandle.close) : "—");
   display("preset-info", market === "global" ? "الإعدادات الأصلية لسكربت Ahmed SAL" : "إعدادات مستقلة مع قيم تجريبية قابلة للتعديل");
   display("signal-count", signals.length);
   display("indicator-rate", rate(indicator.wins, indicator.losses));
@@ -88,21 +111,24 @@ function render() {
   $("net").className = moneyTone(simulation.net);
 
   const last = detail.at(-1);
-  const directionLabel = last.signal === "CALL" ? "صعود · CALL" : last.signal === "PUT" ? "هبوط · PUT" : "انتظار";
+  const directionLabel = last?.signal === "CALL" ? "صعود · CALL" : last?.signal === "PUT" ? "هبوط · PUT" : "انتظار";
   display("last-direction", directionLabel);
-  $("last-direction").className = last.signal === "CALL" ? "positive" : last.signal === "PUT" ? "negative" : "";
-  display("latest-time", dateTime.format(candles.at(-1).time + interval));
+  $("last-direction").className = last?.signal === "CALL" ? "positive" : last?.signal === "PUT" ? "negative" : "";
+  display("latest-time", lastCandle ? dateTime.format(lastCandle.time + interval) : "—");
   const failures = [];
-  if (!last.momentumOk) failures.push("الزخم");
-  if (!last.rangeOk) failures.push("نطاق ATR");
-  if (!last.positionOk) failures.push("موقع الإغلاق");
-  const reason = last.signal
+  if (!last?.momentumOk) failures.push("الزخم");
+  if (!last?.rangeOk) failures.push("نطاق ATR");
+  if (!last?.positionOk) failures.push("موقع الإغلاق");
+  const reason = !last ? "استورد شموعًا مكتملة لهذا الفريم."
+    : last.signal
     ? "تحقق الزخم وموقع الإغلاق. نطاق الشمعة " + ratioFmt.format(last.rangeRatio) + " × ATR."
     : !last.ready ? "عدد الشموع غير كافٍ لحساب ATR والزخم."
     : last.remaining ? "الشمعة ضمن فترة انتظار ما بعد الإشارة السابقة."
     : !last.direction ? "سعر الإغلاق يساوي سعر الافتتاح."
     : "الشروط غير المتحققة: " + failures.join("، ") + ".";
   display("last-reason", reason);
+  canvas.hidden = !lastCandle;
+  $("chart-empty").hidden = Boolean(lastCandle);
   $("chart-tip").hidden = true;
   drawChart();
   renderLog();
@@ -150,7 +176,10 @@ function renderLog() {
 }
 
 function drawChart() {
-  if (!current || !context) return;
+  if (!current?.candles.length || !context) {
+    chartView = null;
+    return;
+  }
   const { width, height } = canvas.getBoundingClientRect();
   if (width < 120 || height < 120) return;
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -206,7 +235,7 @@ function drawChart() {
   const ticks = Math.min(width < 430 ? 3 : 6, groups.length);
   context.textAlign = "center";
   for (let i = 0; i < ticks; i++) {
-    const index = Math.round(i * (groups.length - 1) / (ticks - 1));
+    const index = Math.round(i * (groups.length - 1) / Math.max(1, ticks - 1));
     const at = Math.max(22, Math.min(right - 19, x(index)));
     context.fillStyle = "#9aadc2";
     context.fillText(clock.format(groups[index].time), at, height - 4);
@@ -259,6 +288,12 @@ rangeButtons.forEach(button => button.addEventListener("click", () => {
   $("chart-tip").hidden = true;
   drawChart();
 }));
+frameButtons.forEach(button => button.addEventListener("click", () => {
+  if (market !== "global" || button.disabled) return;
+  globalFrame = Number(button.dataset.frame);
+  write("ahmedsal:global-frame", globalFrame);
+  render();
+}));
 settingsForm.addEventListener("submit", event => {
   event.preventDefault();
   settings[market] = Object.fromEntries(Array.from(settingsForm.elements)
@@ -288,6 +323,9 @@ $("csv").addEventListener("change", async event => {
     if (file.size > 4000000) throw new Error("الحد الأقصى للملف هو 4 ميغابايت.");
     const csv = await file.text();
     const candles = readCsv(csv);
+    if (destination === "global" && !globalFrames.includes(inferInterval(candles) / minuteMs)) {
+      throw new Error("فريم الملف للسوق العالمي لازم يكون ١ أو ٢ أو ٣ أو ٥ دقائق.");
+    }
     if (version !== importVersions[destination]) return;
     datasets[destination] = { name: file.name, candles };
     const saved = write(datasetKey(destination), { name: file.name, csv });

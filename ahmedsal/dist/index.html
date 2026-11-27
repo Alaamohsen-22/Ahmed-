@@ -46,6 +46,18 @@
             <input id="csv" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values">
           </label>
         </div>
+        <div class="frame-bar" id="frame-bar">
+          <div class="frame-controls">
+            <span id="frame-label">فريم الشموع</span>
+            <div class="range-switch frame-switch" role="group" aria-labelledby="frame-label" dir="ltr">
+              <button type="button" data-frame="1" aria-pressed="true" aria-label="دقيقة واحدة">1m</button>
+              <button type="button" data-frame="2" aria-pressed="false" aria-label="دقيقتان">2m</button>
+              <button type="button" data-frame="3" aria-pressed="false" aria-label="ثلاث دقائق">3m</button>
+              <button type="button" data-frame="5" aria-pressed="false" aria-label="خمس دقائق">5m</button>
+            </div>
+          </div>
+          <p id="frame-note" class="feedback" role="status" hidden></p>
+        </div>
         <div class="chart-controls">
           <div><strong id="price" dir="ltr">—</strong><span>آخر إغلاق</span></div>
           <div class="range-switch" role="group" aria-label="عدد الشموع المعروضة">
@@ -54,6 +66,7 @@
         </div>
         <div class="chart-area" dir="ltr">
           <canvas id="chart" role="img" aria-label="رسم الشموع والإشارات"></canvas><div id="chart-tip" class="chart-tip" hidden></div>
+          <p id="chart-empty" class="chart-empty" dir="rtl" hidden>الملف لا يحتوي على شموع مكتملة لهذا الفريم.</p>
         </div>
         <div class="chart-footer">
           <div class="legend"><span class="positive">▲ صعود CALL</span><span class="negative">▼ هبوط PUT</span></div>
@@ -113,8 +126,8 @@
       <summary>البيانات والتنبيهات على TradingView</summary>
       <div>
         <p>استورد لكل سوق ملف شموع مغلقة بتوقيت واضح بالأعمدة <code dir="ltr">time,open,high,low,close</code>. وقت الشمعة هو وقت افتتاحها. الأوقات من دون منطقة زمنية تُفسّر على أنها UTC، وتُعرض النتائج بتوقيت الرياض.</p>
-        <p>للأسواق العالمية استخدم رمز الأصل والإطار الزمني المطابقين. لاختبار OTC، استورد شموع أصل OTC من مصدر معتمد. رمز عالمي بنفس الاسم قد يعطي إشارات مختلفة.</p>
-        <p>للاستلام المباشر على TradingView، أنشئ تنبيهًا من مؤشر Ahmed SAL لكل من CALL وPUT واختر التكرار «مرة عند إغلاق الشمعة». الشموع والأرقام الموسومة «بيانات تجريبية» اصطناعية.</p>
+        <p>للسوق العالمي، استورد شموع دقيقة لتجميعها إلى ٢ أو ٣ أو ٥ دقائق، أو استورد الشموع الأصلية من فريم مطابق. الشموع المجمّعة تتطلب دقائق متتالية مكتملة. لاختبار OTC، استورد شموع أصل OTC من مصدر معتمد.</p>
+        <p><a href="./ahmedsal-global.pine" download>حمّل سكربت Ahmedsal لـ TradingView</a>، وأضفه من Pine Editor إلى رسم الأصل العالمي. اختر فريم ١ أو ٢ أو ٣ أو ٥ دقائق، وأنشئ تنبيه CALL وآخر PUT لكل فريم تريد متابعته، بتكرار «مرة عند إغلاق الشمعة».</p>
         <p>نسبة نجاح المؤشر تتبع تقييم شمعة تالية أو اثنتين. المحاكاة تقيّم صفقة واحدة لكل إشارة مؤهلة وتطبّق عائدًا افتراضيًا، وحد خسارة يوميًا وهدف ربح يوقفان دخول صفقات محاكاة إضافية. التنفيذ على Quotex يدوي. <a href="https://quotex.com/documents/en/Rules_of_Trading_operations_QTX.pdf" target="_blank" rel="noopener noreferrer">قواعد التداول الرسمية</a></p>
       </div>
     </details>

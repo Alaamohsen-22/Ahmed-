@@ -67,6 +67,10 @@ h2 { font-size: 1.13rem; }
 .chart-controls strong { display: block; width: fit-content; font-size: 1.5rem; font-variant-numeric: tabular-nums; line-height: 1.25; }
 .chart-controls span { color: var(--muted); font-size: .85rem; }
 .range-switch button { min-height: 32px; padding: 3px 10px; font-size: .85rem; }
+.frame-bar { margin-block-start: 12px; padding-block-start: 11px; border-block-start: 1px solid var(--border); }
+.frame-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: .88rem; }
+.frame-switch button { min-width: 42px; min-height: 36px; }
+.chart-empty { display: grid; place-items: center; min-height: 150px; color: var(--muted); text-align: center; padding: 14px; }
 .chart-area { position: relative; }
 #chart { width: 100%; height: clamp(200px, 22vw, 310px); display: block; }
 .chart-tip { position: absolute; z-index: 1; top: 4px; left: 4px; right: auto; max-width: calc(100% - 10px); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-size: .8rem; padding: 4px 7px; pointer-events: none; }
@@ -116,4 +120,5 @@ footer strong { color: var(--text); }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel { padding: 13px; }
   .market-switch button, .button { min-height: 44px; }
+  .frame-switch button { min-width: 44px; min-height: 44px; }
 }

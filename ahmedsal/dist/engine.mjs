@@ -8,13 +8,17 @@ export const defaults = {
   stake: 5, payout: 80, lossLimit: 20, profitTarget: 25,
 };
 
+export const globalFrames = [1, 2, 3, 5];
+export const minuteMs = 60000;
+
 export const currency = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 export const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh", year: "numeric", month: "2-digit", day: "2-digit" });
 
 export function sample(market) {
   const closeData = market === "global"
-    ? [48,46,50,44,40,45,50,55,52,58,54,63,67,61,55,46,43,47,50,54,60,64,74,72,70,75,72,70,74,88,84,90,85,80,74,70,67,62,52,58,56,62,68,72,77,80,76,82,94,91,96,92,98,104,101,107,103,109,102,116]
+    ? [48,46,50,44,40,45,50,55,52,58,54,63,67,61,55,46,43,47,50,54,60,64,74,72,70,75,72,70,74,88,84,90,85,80,74,70,67,62,52,58,56,62,68,72,77,80,76,82,94,91,96,92,98,104,101,107,103,109,102,116,
+      118,115,121,119,123,120,116,113,112,110,105,101,98,91,84,87,89,86,92,88,81,78,81,76,71,69,74,78,79,80,85,90,95,101,113,118,119,124,127,132,135,133,130,127,126,123,120,124,127,130,136,141,139,144,146,150,148,154,157,160]
     : [66,62,57,51,54,60,73,78,76,69,61,50,53,49,57,66,69,72,59,57,54,51,58,73,70,65,67,65,62,42,45,52,64,67,55,66,76,88,83,89,94,82,80,78,73,68,62,56,41,43,46,43,45,53,64,71,69,71,85,80];
   const start = Date.UTC(2026, 10, 24, 7, 0);
   const price = n => (10800 + n) / 10000;
@@ -141,8 +145,32 @@ export function inferInterval(candles) {
   return interval;
 }
 
-export function simulate(candles, signals, options) {
-  const interval = inferInterval(candles);
+export function aggregateMinuteCandles(candles, frame) {
+  if (frame === 1) return candles;
+  if (!globalFrames.includes(frame)) throw new RangeError("Unsupported global timeframe");
+  const width = frame * minuteMs;
+  const result = [];
+  for (let start = 0; start < candles.length;) {
+    const open = candles[start];
+    const time = Math.floor(open.time / width) * width;
+    let high = open.high;
+    let low = open.low;
+    let end = start + 1;
+    let complete = open.time === time;
+    while (end < candles.length && candles[end].time < time + width) {
+      const candle = candles[end];
+      complete = complete && candle.time === time + (end - start) * minuteMs;
+      high = Math.max(high, candle.high);
+      low = Math.min(low, candle.low);
+      end++;
+    }
+    if (complete && end - start === frame) result.push({ time, open: open.open, high, low, close: candles[end - 1].close });
+    start = end;
+  }
+  return result;
+}
+
+export function simulate(candles, signals, options, interval = inferInterval(candles)) {
   const cumulative = new Map();
   const cents = value => Math.round(value * 100);
   let occupiedThrough = -1;
