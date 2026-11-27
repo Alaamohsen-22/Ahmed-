@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a101a">
+  <meta name="description" content="لوحة Ahmedsal لإشارات السوق العالمي وOTC ومحاكاة نتائج التداول على شموع مغلقة.">
+  <title>Ahmedsal | لوحة الإشارات</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="Ahmedsal الصفحة الرئيسية"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><span lang="en" dir="ltr">Ahmedsal<span class="brand-period">.</span></span></a>
+      <nav aria-label="أقسام اللوحة"><a href="#overview">لوحة الإشارات</a><a href="#history">سجل النتائج</a></nav>
+      <span class="mode">محاكاة محلية</span>
+    </div>
+  </header>
+
+  <main id="overview">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">لوحة الإشارات</h1>
+        <p>حلّل الشموع المغلقة، وجرّب قواعد الدخول وحدود التداول لكل سوق.</p>
+      </div>
+      <div class="market-switch" role="group" aria-label="السوق"><button type="button" data-market="global" aria-pressed="true">السوق العالمي</button><button type="button" data-market="otc" aria-pressed="false">سوق OTC</button></div>
+    </section>
+
+    <section class="stats" aria-label="ملخص الإشارات والمحاكاة">
+      <div class="stat"><span>الإشارات</span><strong id="signal-count">—</strong><small>صعود وهبوط</small></div>
+      <div class="stat"><span>نسبة نجاح المؤشر</span><strong id="indicator-rate">—</strong><small id="indicator-detail">حسب منطق سكربت TradingView</small></div>
+      <div class="stat"><span>نسبة فوز المحاكاة</span><strong id="simulation-rate">—</strong><small id="simulation-detail">بحسب سعر الدخول والانتهاء</small></div>
+      <div class="stat"><span>صافي المحاكاة</span><strong id="net">—</strong><small>دولار أمريكي</small></div>
+    </section>
+
+    <div class="dashboard">
+      <section class="panel chart-panel" aria-labelledby="symbol">
+        <div class="panel-header chart-header">
+          <div>
+            <div class="chart-title"><h2 id="symbol" dir="ltr">EUR/USD</h2><span class="tag" id="source-tag">بيانات تجريبية</span></div>
+            <p id="dataset-info">شموع مغلقة</p>
+          </div>
+          <label class="button secondary file-button">
+            استيراد CSV
+            <input id="csv" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values">
+          </label>
+        </div>
+        <div class="chart-controls">
+          <div><strong id="price" dir="ltr">—</strong><span>آخر إغلاق</span></div>
+          <div class="range-switch" role="group" aria-label="عدد الشموع المعروضة">
+            <button type="button" data-range="30" aria-pressed="false">30</button><button type="button" data-range="60" aria-pressed="true">60</button><button type="button" data-range="0" aria-pressed="false">الكل</button>
+          </div>
+        </div>
+        <div class="chart-area" dir="ltr">
+          <canvas id="chart" role="img" aria-label="رسم الشموع والإشارات"></canvas><div id="chart-tip" class="chart-tip" hidden></div>
+        </div>
+        <div class="chart-footer">
+          <div class="legend"><span class="positive">▲ صعود CALL</span><span class="negative">▼ هبوط PUT</span></div>
+          <div class="text-actions"><button type="button" id="download-sample">تنزيل عينة CSV</button><button type="button" id="restore-sample" hidden>استعادة العينة</button></div>
+        </div>
+        <p class="feedback" id="data-feedback" role="status" hidden></p>
+      </section>
+
+      <section class="panel settings-panel" aria-labelledby="settings-title">
+        <div class="panel-header settings-header">
+          <div><h2 id="settings-title">قواعد السوق</h2><p id="preset-info">إعدادات سكربت Ahmed SAL</p></div>
+        </div>
+        <form id="settings">
+          <div class="fields">
+            <label>فترة ATR<input name="atrLength" type="number" min="2" max="300" step="1" required></label>
+            <label>معامل ATR<input name="atr" type="number" min="0.1" max="20" step="0.1" required></label>
+            <label>زخم الإغلاق (شموع)<input name="momentum" type="number" min="1" max="300" step="1" required></label>
+            <label>موقع الإغلاق (%)<input name="position" type="number" min="50" max="100" step="1" required></label>
+            <label>الانتظار (شموع)<input name="cooldown" type="number" min="0" max="300" step="1" required></label>
+            <label>الانتهاء (شموع)<input name="expiry" type="number" min="1" max="300" step="1" required></label>
+          </div>
+          <details class="risk">
+            <summary>المبلغ، العائد، وحدود الجلسة</summary>
+            <div class="fields">
+              <label>مبلغ الصفقة ($)<input name="stake" type="number" min="0.01" max="100000" step="0.01" required></label>
+              <label>العائد المفترض (%)<input name="payout" type="number" min="0" max="100" step="0.1" required></label>
+              <label>حد الخسارة اليومي ($)<input name="lossLimit" type="number" min="0.01" max="100000" step="0.01" required></label>
+              <label>هدف الربح اليومي ($)<input name="profitTarget" type="number" min="0.01" max="100000" step="0.01" required></label>
+            </div>
+          </details>
+          <div class="form-actions"><button class="button primary" type="submit">طبّق الإعدادات</button><button class="button secondary" id="reset" type="button">استعادة الأصلية</button></div>
+          <p id="settings-feedback" class="feedback" role="status" hidden></p>
+        </form>
+      </section>
+    </div>
+
+    <section class="panel last-panel" aria-labelledby="latest-title">
+      <div class="last-name"><span class="pulse" aria-hidden="true"></span><div><h2 id="latest-title">آخر شمعة مغلقة</h2><p id="latest-time">—</p></div></div>
+      <div class="last-result"><strong id="last-direction">—</strong><p id="last-reason" role="status">—</p></div>
+    </section>
+
+    <section class="panel history" id="history" aria-labelledby="history-title">
+      <div class="panel-header">
+        <div><h2 id="history-title">سجل نتائج المحاكاة</h2><p id="history-info">الدخول عند افتتاح الشمعة التالية والتسوية عند الانتهاء.</p></div>
+        <button type="button" id="export" class="button secondary">تصدير السجل</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">وقت الإشارة</th><th scope="col">الاتجاه</th><th scope="col">سعر الدخول</th><th scope="col">سعر الانتهاء</th><th scope="col">الحالة</th><th scope="col">الصافي</th></tr></thead>
+          <tbody id="log"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="pagination" hidden><button id="newer" class="button secondary" type="button">الأحدث</button><span id="page-label"></span><button id="older" class="button secondary" type="button">الأقدم</button></div>
+    </section>
+
+    <details class="panel guide">
+      <summary>البيانات والتنبيهات على TradingView</summary>
+      <div>
+        <p>استورد لكل سوق ملف شموع مغلقة بتوقيت واضح بالأعمدة <code dir="ltr">time,open,high,low,close</code>. وقت الشمعة هو وقت افتتاحها. الأوقات من دون منطقة زمنية تُفسّر على أنها UTC، وتُعرض النتائج بتوقيت الرياض.</p>
+        <p>للأسواق العالمية استخدم رمز الأصل والإطار الزمني المطابقين. لاختبار OTC، استورد شموع أصل OTC من مصدر معتمد. رمز عالمي بنفس الاسم قد يعطي إشارات مختلفة.</p>
+        <p>للاستلام المباشر على TradingView، أنشئ تنبيهًا من مؤشر Ahmed SAL لكل من CALL وPUT واختر التكرار «مرة عند إغلاق الشمعة». الشموع والأرقام الموسومة «بيانات تجريبية» اصطناعية.</p>
+        <p>نسبة نجاح المؤشر تتبع تقييم شمعة تالية أو اثنتين. المحاكاة تقيّم صفقة واحدة لكل إشارة مؤهلة وتطبّق عائدًا افتراضيًا، وحد خسارة يوميًا وهدف ربح يوقفان دخول صفقات محاكاة إضافية. التنفيذ على Quotex يدوي. <a href="https://quotex.com/documents/en/Rules_of_Trading_operations_QTX.pdf" target="_blank" rel="noopener noreferrer">قواعد التداول الرسمية</a></p>
+      </div>
+    </details>
+
+    <footer><strong lang="en" dir="ltr">Ahmedsal</strong><span>لوحة إشارات ومحاكاة</span></footer>
+  </main>
+  <noscript>فعّل JavaScript لتشغيل اللوحة.</noscript>
+</body>
+</html>
